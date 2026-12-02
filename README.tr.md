@@ -97,7 +97,7 @@ Sunucuda dört model hazır, bu sırayla denenir:
 
 **Genius arka planı (isteğe bağlı):** https://genius.com/api-clients adresinde ücretsiz bir API client oluştur, **Generate Access Token**'a bas ve çıkan token'ı `GENIUS_ACCESS_TOKEN` olarak ayarla. Sunucu her şarkıyı Genius'ta (şarkı adı ve ilk sanatçı) bulur, şarkının açıklamasını ve en yüksek puanlı 15 topluluk yorumunu, açıkladıkları satır numaralarıyla birlikte modele bağlam olarak verir; argo, göndermeler ve çift anlamlar böylece doğru çevrilir. Bu notlar sadece bağlamdır, çevrilmez ve gösterilmez. Sonuçlar bir gün önbellekte tutulur. Genius şarkıyı bulamazsa ya da 3 saniyede cevap vermezse şarkı notlar olmadan çevrilir. Genius yalnızca ticari olmayan kullanıma izin veriyor.
 
-Sırayı `MODEL_ORDER` belirler, varsayılanı `gemini,gemini35,gemma,gptoss,groq`. Yoğun ya da çok yavaş bir model 2 dakika atlanır, böylece sonraki şarkılar doğrudan cevap veren modele gider. `MODEL_ORDER`'a `gemma` eklersen Gemma (`gemma-4-31b-it`) da kullanılır.
+Sırayı `MODEL_ORDER` belirler, varsayılanı `gemini,gemini35,lite,gemma,gptoss,groq` (`lite`, ücretsiz günlük limiti çok daha yüksek olan Gemini 3.5 Flash-Lite). Yoğun ya da çok yavaş bir model 2 dakika atlanır, böylece sonraki şarkılar doğrudan cevap veren modele gider. Ücretsiz günlük limiti biten model, limit Pasifik saatiyle gece yarısı sıfırlanana kadar atlanır.
 
 ### Çeviri kalitesi
 
