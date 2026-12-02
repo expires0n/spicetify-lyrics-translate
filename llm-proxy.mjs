@@ -7,7 +7,7 @@
 //   GEMINI_API_KEY   Google AI Studio key. Turns on the "gemini", "gemini35" and "gemma" models.
 //   GROQ_API_KEY     Groq key. Turns on the "groq" and "gptoss" models.
 //   ACCESS_TOKEN     Optional. When set, requests must send "Authorization: Bearer <token>".
-//   MODEL_ORDER      Models to use, in the order they are tried. Default: gemini,gemini35,groq,gptoss
+//   MODEL_ORDER      Models to use, in the order they are tried. Default: gemini,gemini35,gptoss,groq
 //                    "gemma" is only used when it is listed here.
 //   GEMINI_MODEL, GEMINI35_MODEL, GEMMA_MODEL, GROQ_MODEL, GPTOSS_MODEL                    Model IDs.
 //   GEMINI_THINKING, GEMINI35_THINKING, GEMMA_THINKING, GROQ_THINKING, GPTOSS_THINKING     Thinking level.
@@ -47,6 +47,9 @@ const MIN_TRY_MS = 3000;
 const RATE_LIMIT_PAUSE_MS = 60 * 1000;
 // A used-up daily quota does not come back in a minute, so that model is skipped for longer.
 const DAILY_LIMIT_PAUSE_MS = 60 * 60 * 1000;
+// A model that is overloaded (HTTP 503/500) or does not answer in time is skipped for this long,
+// so the next songs go straight to a model that works instead of waiting for it again.
+const BUSY_PAUSE_MS = 2 * 60 * 1000;
 const IP_WINDOW_MS = 10 * 60 * 1000;
 const IP_MAX_REQUESTS = Number(env("IP_MAX_REQUESTS", "40")) || 40;
 const GROQ_MAX_TOKENS = Number(env("GROQ_MAX_TOKENS", "8192")) || 8192;
@@ -73,7 +76,7 @@ const MODELS = {
   groq: { api: "groq", key: env("GROQ_API_KEY", ""), model: env("GROQ_MODEL", "qwen/qwen3.8-27b"), thinking: env("GROQ_THINKING", "none").toLowerCase(), temperature: 0.5, topP: 0.8 },
   gptoss: { api: "groq", key: env("GROQ_API_KEY", ""), model: env("GPTOSS_MODEL", "openai/gpt-oss-120b"), thinking: env("GPTOSS_THINKING", "low").toLowerCase(), temperature: 0.5 },
 };
-const ORDER = env("MODEL_ORDER", "gemini,gemini35,groq,gptoss")
+const ORDER = env("MODEL_ORDER", "gemini,gemini35,gptoss,groq")
   .split(",")
   .map((name) => name.trim().toLowerCase())
   .filter((name, i, all) => MODELS[name] && MODELS[name].key && all.indexOf(name) === i);
@@ -574,7 +577,20 @@ async function ask(slot, prompt, timeoutMs, maxTokens) {
   }
 }
 
-async function translate(job) {
+// The same song asked again while its translation is still running (a second window, a quick
+// re-translate) waits for that answer instead of spending the model quota twice.
+const inFlight = new Map();
+
+function translate(job) {
+  const key = JSON.stringify([job.lines, job.target, job.source, job.model]);
+  const running = inFlight.get(key);
+  if (running) return running;
+  const work = translateNow(job).finally(() => inFlight.delete(key));
+  inFlight.set(key, work);
+  return work;
+}
+
+async function translateNow(job) {
   const deadline = Date.now() + TOTAL_TIMEOUT_MS;
   const unique = [...new Set(job.lines)];
   const genius = await geniusContext(job, deadline);
@@ -587,12 +603,16 @@ async function translate(job) {
   const maxTokens = Math.max(512, perPass + (WHOLE_SONG ? 500 : 0) + 300);
   const wanted = ORDER.includes(job.model) ? [job.model, ...ORDER.filter((name) => name !== job.model)] : ORDER;
   const failed = [];
-  // Models paused after a rate limit are left out first, so the time is shared among the rest.
-  const order = wanted.filter((name) => {
+  // Models paused after a rate limit or an overload are left out, so the time goes to the rest.
+  // When every model is paused, the one whose pause ends first is still tried.
+  let order = wanted.filter((name) => {
     if (!(MODELS[name].pausedUntil > Date.now())) return true;
-    failed.push(`${name}: paused after a rate limit`);
+    failed.push(`${name}: ${MODELS[name].pauseReason || "paused"}`);
     return false;
   });
+  if (order.length === 0 && wanted.length) {
+    order = [wanted.reduce((a, b) => (MODELS[a].pausedUntil <= MODELS[b].pausedUntil ? a : b))];
+  }
 
   for (let i = 0; i < order.length; i++) {
     const name = order[i];
@@ -620,6 +640,10 @@ async function translate(job) {
       if (err.status === 429) {
         const daily = /per ?day|daily/i.test(err.message);
         slot.pausedUntil = Date.now() + (daily ? DAILY_LIMIT_PAUSE_MS : RATE_LIMIT_PAUSE_MS);
+        slot.pauseReason = "paused after a rate limit";
+      } else if (err.status === 503 || err.status === 500 || /no answer within/.test(err.message)) {
+        slot.pausedUntil = Date.now() + BUSY_PAUSE_MS;
+        slot.pauseReason = "paused, overloaded or too slow";
       }
       console.log(`[llm-proxy] ${name} failed after ${Date.now() - started} ms: ${err.message}`);
       failed.push(`${name}: ${err.message}`);
