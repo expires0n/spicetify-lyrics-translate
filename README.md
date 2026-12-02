@@ -103,7 +103,7 @@ The server is set up for four models, tried in this order:
 
 **Genius background (optional):** create a free API client at https://genius.com/api-clients, click **Generate Access Token**, and set it as `GENIUS_ACCESS_TOKEN`. The server then looks each song up on Genius (title and first artist) and gives the model the song description and the 15 best-rated community annotations, each tied to the line numbers it explains, so slang, references and double meanings are translated correctly. These notes are only context: they are never translated or shown. Lookups are cached for a day, and if Genius has no match or does not answer within 3 s, the song is translated without them. Genius allows non-commercial use only.
 
-`MODEL_ORDER` controls the order and defaults to `gemini,gemini35,gemma,gptoss,groq`. A model that is overloaded or too slow is skipped for 2 minutes, so the next songs go straight to one that answers. Gemma (`gemma-4-31b-it`) is available when you add `gemma` to `MODEL_ORDER` and set `GEMINI_API_KEY`.
+`MODEL_ORDER` controls the order and defaults to `gemini,gemini35,lite,gemma,gptoss,groq` (`lite` is Gemini 3.5 Flash-Lite, which has a much larger free daily limit). A model that is overloaded or too slow is skipped for 2 minutes, so the next songs go straight to one that answers. A model whose free daily limit is used up is skipped until the limit resets at midnight Pacific time.
 
 ### Get the API keys
 

@@ -7,7 +7,7 @@
 //   GEMINI_API_KEY   Google AI Studio key. Turns on the "gemini", "gemini35" and "gemma" models.
 //   GROQ_API_KEY     Groq key. Turns on the "groq" and "gptoss" models.
 //   ACCESS_TOKEN     Optional. When set, requests must send "Authorization: Bearer <token>".
-//   MODEL_ORDER      Models to use, in the order they are tried. Default: gemini,gemini35,gemma,gptoss,groq
+//   MODEL_ORDER      Models to use, in the order they are tried. Default: gemini,gemini35,lite,gemma,gptoss,groq
 //                    "gemma" is only used when it is listed here.
 //   GEMINI_MODEL, GEMINI35_MODEL, GEMMA_MODEL, GROQ_MODEL, GPTOSS_MODEL                    Model IDs.
 //   GEMINI_THINKING, GEMINI35_THINKING, GEMMA_THINKING, GROQ_THINKING, GPTOSS_THINKING     Thinking level.
@@ -63,7 +63,7 @@ const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 // Gemini 3.8 Flash is tried first. When its free quota runs out, Gemini 3.5 Flash takes over
 // (each model has its own quota), then Qwen and GPT-OSS on Groq.
 // They change often: set the environment variables instead of editing this file.
-//   gemini, gemini35   "minimal" is the fastest level; "low" (default here) thinks a little for better
+//   gemini, gemini35, lite   "minimal" is the fastest level; "low" (default here) thinks a little for better
 //                      translations; "medium" and "high" think more.
 //   gemma    "minimal" turns thinking off, "high" turns it on.
 //   groq     "none" turns thinking off; "low", "medium" and "high" turn it on.
@@ -72,11 +72,12 @@ const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MODELS = {
   gemini: { api: "google", key: env("GEMINI_API_KEY", ""), model: env("GEMINI_MODEL", "gemini-3.8-flash"), thinking: env("GEMINI_THINKING", "low").toLowerCase() },
   gemini35: { api: "google", key: env("GEMINI_API_KEY", ""), model: env("GEMINI35_MODEL", "gemini-3.5-flash"), thinking: env("GEMINI35_THINKING", "low").toLowerCase() },
+  lite: { api: "google", key: env("GEMINI_API_KEY", ""), model: env("LITE_MODEL", "gemini-3.5-flash-lite"), thinking: env("LITE_THINKING", "low").toLowerCase() },
   gemma: { api: "google", key: env("GEMINI_API_KEY", ""), model: env("GEMMA_MODEL", "gemma-4-31b-it"), thinking: env("GEMMA_THINKING", "minimal").toLowerCase() },
   groq: { api: "groq", key: env("GROQ_API_KEY", ""), model: env("GROQ_MODEL", "qwen/qwen3.8-27b"), thinking: env("GROQ_THINKING", "none").toLowerCase(), temperature: 0.5, topP: 0.8 },
   gptoss: { api: "groq", key: env("GROQ_API_KEY", ""), model: env("GPTOSS_MODEL", "openai/gpt-oss-120b"), thinking: env("GPTOSS_THINKING", "medium").toLowerCase(), temperature: 0.5 },
 };
-const ORDER = env("MODEL_ORDER", "gemini,gemini35,gemma,gptoss,groq")
+const ORDER = env("MODEL_ORDER", "gemini,gemini35,lite,gemma,gptoss,groq")
   .split(",")
   .map((name) => name.trim().toLowerCase())
   .filter((name, i, all) => MODELS[name] && MODELS[name].key && all.indexOf(name) === i);
@@ -511,7 +512,16 @@ async function postJson(url, headers, body, timeoutMs) {
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     const detail = data && data.error && data.error.message;
-    throw httpError(res.status, `HTTP ${res.status}` + (typeof detail === "string" ? `: ${detail.slice(0, 200)}` : ""));
+    // Google names the exhausted quota (for example "GenerateRequestsPerDayPerProjectPerModel-FreeTier")
+    // only in the details, so it is added to the message to tell a daily limit from a per-minute one.
+    const quotas = ((data && data.error && data.error.details) || [])
+      .flatMap((d) => (d && d.violations) || [])
+      .map((v) => v && v.quotaId)
+      .filter(Boolean);
+    throw httpError(
+      res.status,
+      `HTTP ${res.status}` + (typeof detail === "string" ? `: ${detail.slice(0, 200)}` : "") + (quotas.length ? ` [${quotas.join(", ")}]` : "")
+    );
   }
   return data;
 }
@@ -577,6 +587,17 @@ async function ask(slot, prompt, timeoutMs, maxTokens) {
   }
 }
 
+function nextPacificMidnight() {
+  const now = Date.now();
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hourCycle: "h23", hour: "numeric", minute: "numeric", second: "numeric" })
+      .formatToParts(new Date(now))
+      .map((p) => [p.type, Number(p.value)])
+  );
+  const sinceMidnight = ((parts.hour * 60 + parts.minute) * 60 + parts.second) * 1000;
+  return now - sinceMidnight + 24 * 60 * 60 * 1000 + 60 * 1000;
+}
+
 // The same song asked again while its translation is still running (a second window, a quick
 // re-translate) waits for that answer instead of spending the model quota twice.
 const inFlight = new Map();
@@ -639,8 +660,11 @@ async function translateNow(job) {
     } catch (err) {
       if (err.status === 429) {
         const daily = /per ?day|daily/i.test(err.message);
-        slot.pausedUntil = Date.now() + (daily ? DAILY_LIMIT_PAUSE_MS : RATE_LIMIT_PAUSE_MS);
-        slot.pauseReason = "paused after a rate limit";
+        // Google's daily free limits reset at midnight Pacific time, so a model out of its daily
+        // requests is skipped until then instead of being asked again on every song.
+        const until = daily && slot.api === "google" ? nextPacificMidnight() : Date.now() + (daily ? DAILY_LIMIT_PAUSE_MS : RATE_LIMIT_PAUSE_MS);
+        slot.pausedUntil = until;
+        slot.pauseReason = daily ? "daily limit used up" : "paused after a rate limit";
       } else if (err.status === 503 || err.status === 500 || /no answer within/.test(err.message)) {
         slot.pausedUntil = Date.now() + BUSY_PAUSE_MS;
         slot.pauseReason = "paused, overloaded or too slow";

@@ -23,6 +23,7 @@ This file starts with the changes that added AI translation. Earlier history is 
 
 ### Changed
 
+- AI server: new `lite` model (Gemini 3.5 Flash-Lite, `LITE_MODEL`/`LITE_THINKING`) tried after the two Flash models, since their free tier allows only about 20 requests a day. A Google model whose daily limit is used up is skipped until midnight Pacific time instead of being retried on every song.
 - AI server: Gemma (`gemma-4-31b-it`, same Gemini key, separate capacity) is now tried before GPT-OSS when Gemini is overloaded, and GPT-OSS thinks at `medium` instead of `low`, which made it translate too literally.
 - AI server: a model that answers HTTP 503/500 or times out is skipped for 2 minutes, so songs no longer wait ~30 s on an overloaded Gemini. Default order is now `gemini,gemini35,gptoss,groq` (GPT-OSS translates better than Qwen and Qwen's free output limit is tiny). The same song requested twice at once is translated only once.
 - Faster and more accurate AI translation: instead of writing the whole song twice, the model first writes a short note (at most 5 sentences) on what the song means, then translates the lines with it. Genius notes now name the line numbers they explain and must change how those lines are translated (metaphors and puns by what they mean, not word for word). Genius uses the 15 best notes, a 3 s timeout, and failed lookups are retried on the next play.
