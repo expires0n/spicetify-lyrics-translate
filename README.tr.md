@@ -86,7 +86,7 @@ Tarayıcılar web sayfalarının DeepL API'sini doğrudan çağırmasına izin v
 
 ## Yapay zekâ çevirisi (kendi sunucun)
 
-Yapay zekâ sağlayıcısı şarkının tamamını bağımlılıksız bir Node.js sunucusu olan `llm-proxy.mjs`'e gönderir. Model önce şarkının tamamını tek bir bütün metin olarak çevirir, böylece duygu satırlar arasında kopmaz; sonra bu çeviriyi orijinal satırlara böler (daha hızlı, satır satır tek adımlık mod için `WHOLE_SONG=0`). Sunucu modelleri sırayla dener ve ilk eksiksiz cevabı döndürür. Hiçbiri çalışmazsa eklenti Google'a düşer.
+Yapay zekâ sağlayıcısı şarkının tamamını bağımlılıksız bir Node.js sunucusu olan `llm-proxy.mjs`'e gönderir. Model önce şarkının bütün olarak ne anlattığına dair kısa bir not yazar (kim kime söylüyor, hikâye, duygu, gizli anlamlar), sonra her satırı bu anlamla çevirir (notu atlamak için `WHOLE_SONG=0`). Sunucu modelleri sırayla dener ve ilk eksiksiz cevabı döndürür. Hiçbiri çalışmazsa eklenti Google'a düşer.
 
 Sunucuda dört model hazır, bu sırayla denenir:
 
@@ -95,7 +95,7 @@ Sunucuda dört model hazır, bu sırayla denenir:
 - **Qwen**: `qwen/qwen3.8-27b`, Groq anahtarıyla.
 - **GPT-OSS**: `openai/gpt-oss-120b`, Groq anahtarıyla.
 
-**Genius arka planı (isteğe bağlı):** https://genius.com/api-clients adresinde ücretsiz bir API client oluştur, **Generate Access Token**'a bas ve çıkan token'ı `GENIUS_ACCESS_TOKEN` olarak ayarla. Sunucu her şarkıyı Genius'ta (şarkı adı ve ilk sanatçı) bulur, şarkının açıklamasını ve topluluk yorumlarını modele bağlam olarak verir; argo, göndermeler ve çift anlamlar böylece doğru çevrilir. Bu notlar sadece bağlamdır, çevrilmez ve gösterilmez. Sonuçlar bir gün önbellekte tutulur. Genius şarkıyı bulamazsa ya da 4 saniyede cevap vermezse şarkı notlar olmadan çevrilir. Genius yalnızca ticari olmayan kullanıma izin veriyor.
+**Genius arka planı (isteğe bağlı):** https://genius.com/api-clients adresinde ücretsiz bir API client oluştur, **Generate Access Token**'a bas ve çıkan token'ı `GENIUS_ACCESS_TOKEN` olarak ayarla. Sunucu her şarkıyı Genius'ta (şarkı adı ve ilk sanatçı) bulur, şarkının açıklamasını ve en yüksek puanlı 15 topluluk yorumunu, açıkladıkları satır numaralarıyla birlikte modele bağlam olarak verir; argo, göndermeler ve çift anlamlar böylece doğru çevrilir. Bu notlar sadece bağlamdır, çevrilmez ve gösterilmez. Sonuçlar bir gün önbellekte tutulur. Genius şarkıyı bulamazsa ya da 3 saniyede cevap vermezse şarkı notlar olmadan çevrilir. Genius yalnızca ticari olmayan kullanıma izin veriyor.
 
 Sırayı `MODEL_ORDER` belirler, varsayılanı `gemini,gemini35,groq,gptoss`. `MODEL_ORDER`'a `gemma` eklersen Gemma (`gemma-4-31b-it`) da kullanılır.
 
