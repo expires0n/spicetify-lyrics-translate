@@ -95,6 +95,8 @@ Sunucuda dört model hazır, bu sırayla denenir:
 - **Qwen**: `qwen/qwen3.8-27b`, Groq anahtarıyla.
 - **GPT-OSS**: `openai/gpt-oss-120b`, Groq anahtarıyla.
 
+**Genius arka planı (isteğe bağlı):** https://genius.com/api-clients adresinde ücretsiz bir API client oluştur, **Generate Access Token**'a bas ve çıkan token'ı `GENIUS_ACCESS_TOKEN` olarak ayarla. Sunucu her şarkıyı Genius'ta (şarkı adı ve ilk sanatçı) bulur, şarkının açıklamasını ve topluluk yorumlarını modele bağlam olarak verir; argo, göndermeler ve çift anlamlar böylece doğru çevrilir. Bu notlar sadece bağlamdır, çevrilmez ve gösterilmez. Sonuçlar bir gün önbellekte tutulur. Genius şarkıyı bulamazsa ya da 4 saniyede cevap vermezse şarkı notlar olmadan çevrilir. Genius yalnızca ticari olmayan kullanıma izin veriyor.
+
 Sırayı `MODEL_ORDER` belirler, varsayılanı `gemini,gemini35,groq,gptoss`. `MODEL_ORDER`'a `gemma` eklersen Gemma (`gemma-4-31b-it`) da kullanılır.
 
 ### Çeviri kalitesi

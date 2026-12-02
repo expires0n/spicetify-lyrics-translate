@@ -12,6 +12,7 @@ This file starts with the changes that added AI translation. Earlier history is 
 
 ### Added
 
+- Optional Genius background for AI translation: with a free `GENIUS_ACCESS_TOKEN`, the server looks the song up on Genius and gives the model the song description and up to 25 community annotations, so slang, references and double meanings are understood. Lookups are cached for a day and any failure is ignored. `/health` reports whether it is on.
 - Turkish README (`README.tr.md`).
 - Gemini 3.5 Flash option in the AI model picker.
 - AI translation provider backed by `llm-proxy.mjs`, with Gemini 3.8 Flash and Gemini 3.5 Flash (Google), Qwen 3.8 27B (Groq), and GPT-OSS 120B (Groq).
