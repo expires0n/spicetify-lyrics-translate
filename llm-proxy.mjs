@@ -30,7 +30,7 @@ const tokenCount = (value) => (typeof value === "number" ? value : null);
 const PORT = Number(process.env.PORT) || 8788;
 const HOST = env("HOST", process.env.PORT ? "0.0.0.0" : "127.0.0.1");
 const ACCESS_TOKEN = env("ACCESS_TOKEN", "");
-const ALLOWED_ORIGIN = env("ALLOWED_ORIGIN", "*");
+const ALLOWED_ORIGIN = env("ALLOWED_ORIGIN", "https://xpui.app.spotify.com");
 
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_LINES = 400;
