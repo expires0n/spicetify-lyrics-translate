@@ -92,7 +92,7 @@ When DeepL is not available, the extension uses Google for that request and show
 
 ## AI translation (own server)
 
-The AI provider sends the whole song to `llm-proxy.mjs`, a dependency-free Node.js server. The server asks a large language model for one translation per line, tries its models in order, and returns the first complete answer. If the server or every model fails, the extension falls back to Google.
+The AI provider sends the whole song to `llm-proxy.mjs`, a dependency-free Node.js server. The model first translates the whole song as one connected text, so the emotion carries across lines, then splits that translation back onto the original lines (set `WHOLE_SONG=0` for a faster one-step, line-by-line mode). The server tries its models in order and returns the first complete answer. If the server or every model fails, the extension falls back to Google.
 
 The server is set up for four models, tried in this order:
 

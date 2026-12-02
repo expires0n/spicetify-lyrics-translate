@@ -13,7 +13,10 @@
 //   GEMINI_THINKING, GEMINI35_THINKING, GEMMA_THINKING, GROQ_THINKING, GPTOSS_THINKING     Thinking level.
 //   ALLOWED_ORIGIN   CORS origin. Default: *
 //   IP_MAX_REQUESTS  Requests allowed per address in 10 minutes. Default: 40
-//   GROQ_MAX_TOKENS  Upper limit for the answer length of the Groq models. Default: 4096
+//   GROQ_MAX_TOKENS  Upper limit for the answer length of the Groq models. Default: 8192
+//   WHOLE_SONG       "1" (default): the model first translates the whole song as one text, then splits
+//                    that translation back onto the lines, so the feeling carries across lines.
+//                    "0": the model translates line by line in one step (faster, uses fewer tokens).
 
 import http from "node:http";
 
@@ -32,8 +35,9 @@ const MAX_TOTAL_CHARS = 20000;
 // A request takes TOTAL_TIMEOUT_MS at most. One model gets MODEL_TIMEOUT_MS at most, and
 // MODEL_RESERVE_MS stays free for every model that is still waiting for its turn, so a slow
 // model cannot use up the time of the models after it.
-const TOTAL_TIMEOUT_MS = 40000;
-const MODEL_TIMEOUT_MS = 20000;
+// The extension waits 60 s, so the total stays below that.
+const TOTAL_TIMEOUT_MS = 50000;
+const MODEL_TIMEOUT_MS = 28000;
 const MODEL_RESERVE_MS = 8000;
 const MIN_TRY_MS = 3000;
 const RATE_LIMIT_PAUSE_MS = 60 * 1000;
@@ -41,7 +45,8 @@ const RATE_LIMIT_PAUSE_MS = 60 * 1000;
 const DAILY_LIMIT_PAUSE_MS = 60 * 60 * 1000;
 const IP_WINDOW_MS = 10 * 60 * 1000;
 const IP_MAX_REQUESTS = Number(env("IP_MAX_REQUESTS", "40")) || 40;
-const GROQ_MAX_TOKENS = Number(env("GROQ_MAX_TOKENS", "4096")) || 4096;
+const GROQ_MAX_TOKENS = Number(env("GROQ_MAX_TOKENS", "8192")) || 8192;
+const WHOLE_SONG = env("WHOLE_SONG", "1") !== "0";
 const GROQ_THINKING_TOKENS = 1024;
 
 const GOOGLE_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -213,6 +218,9 @@ function languageNotes(lines, sourceCode) {
   return notes;
 }
 
+const SONG_MARK = "### SONG";
+const LINES_MARK = "### LINES";
+
 function buildPrompt(job) {
   const { lines, target, source } = job;
   const to = languageName(target);
@@ -240,6 +248,7 @@ function buildPrompt(job) {
     "",
     "Format rules:",
     "- Each translation stays on its own line. Never merge, split, reorder or skip lines.",
+    `- When one sentence runs over several lines, the lines may share its meaning in natural ${to} word order. Read in sequence, they must form one natural ${to} sentence, even if a word ends up on a different line than in the original.`,
     '- Keep names, brands, places and pure vocal sounds such as "oh", "yeah", "la la", "skrrt" or ad-libs like "huh" as they are.',
     "- Text in parentheses or brackets is part of the lyrics (backing vocals, echoes, asides). Translate it like any other text and keep the brackets. Leave a bracket unchanged only when it contains nothing but vocal sounds.",
     "- A line made only of a bracketed phrase still needs a full translation.",
@@ -251,7 +260,14 @@ function buildPrompt(job) {
     ...(notes.length ? ["", ...notes] : []),
     "",
     `The input has ${lines.length} lines in the form "number|text".`,
-    `Answer with exactly ${lines.length} lines in the form "number|translation", numbered 1 to ${lines.length}, and nothing else.`,
+    ...(WHOLE_SONG
+      ? [
+          "Answer in two steps:",
+          `1. Write the line ${SONG_MARK} alone. Under it, translate the whole song into ${to} as one connected text, stanza by stanza, the way a skilled songwriter would rewrite it in ${to}. Sentences may run across lines here. Focus on the emotion, the images and the story, and make it flow as a real song in ${to}. Do not number this part.`,
+          `2. Write the line ${LINES_MARK} alone. Under it, split your translation from step 1 back onto the original lines: exactly ${lines.length} lines in the form "number|translation", numbered 1 to ${lines.length}. Each line gets the part of your step 1 translation that matches that original line. Keep the wording and the feeling of step 1; do not fall back to a word-for-word translation.`,
+          `Write nothing after the ${lines.length} numbered lines.`,
+        ]
+      : [`Answer with exactly ${lines.length} lines in the form "number|translation", numbered 1 to ${lines.length}, and nothing else.`]),
     "",
     lines.map((line, i) => `${i + 1}|${line}`).join("\n"),
   ]
@@ -261,7 +277,12 @@ function buildPrompt(job) {
 
 function parseAnswer(text, count) {
   const out = new Array(count).fill(null);
-  const rows = String(text).replace(/<think>[\s\S]*?<\/think>/gi, "").split(/\r?\n/);
+  let body = String(text).replace(/<think>[\s\S]*?<\/think>/gi, "");
+  // In whole-song mode the numbered lines come after the LINES heading. The free translation
+  // before it is only a draft and is never read as lines, even when a row there starts with a number.
+  const mark = body.lastIndexOf(LINES_MARK);
+  if (mark !== -1) body = body.slice(mark + LINES_MARK.length);
+  const rows = body.split(/\r?\n/);
   for (const row of rows) {
     const match = /^\s*(\d{1,4})\s*\|(.*)$/.exec(row);
     if (!match) continue;
@@ -364,7 +385,9 @@ async function translate(job) {
   const chars = unique.reduce((sum, line) => sum + line.length, 0);
   // Groq's default output limit is small, so a limit is always sent. It is kept low because the
   // output limit may count towards the tokens-per-minute quota.
-  const maxTokens = Math.max(512, Math.ceil(chars * 1.5) + unique.length * 6 + 200);
+  // Whole-song mode writes the translation twice (the song, then the lines), so it gets twice the room.
+  const perPass = Math.ceil(chars * 1.5) + unique.length * 6;
+  const maxTokens = Math.max(512, perPass * (WHOLE_SONG ? 2 : 1) + 300);
   const wanted = ORDER.includes(job.model) ? [job.model, ...ORDER.filter((name) => name !== job.model)] : ORDER;
   const failed = [];
   // Models paused after a rate limit are left out first, so the time is shared among the rest.

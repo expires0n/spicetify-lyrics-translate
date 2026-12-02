@@ -14,14 +14,15 @@ This file starts with the changes that added AI translation. Earlier history is 
 
 - Turkish README (`README.tr.md`).
 - Gemini 3.5 Flash option in the AI model picker.
-- AI translation provider backed by `llm-proxy.mjs`, with Gemini 3.5 Flash-Lite (Google), Qwen 3.8 27B (Groq), and GPT-OSS 120B (Groq).
-- Model picker with Auto, Gemini, Qwen, and GPT-OSS options. Auto follows the server's `MODEL_ORDER`.
+- AI translation provider backed by `llm-proxy.mjs`, with Gemini 3.8 Flash and Gemini 3.5 Flash (Google), Qwen 3.8 27B (Groq), and GPT-OSS 120B (Groq).
+- Model picker with Auto, Gemini, Gemini 3.5, Qwen, and GPT-OSS options. Auto follows the server's `MODEL_ORDER`.
 - Optional bearer token for the AI server, a per-address request limit, a `/health` endpoint, and automatic model fallback on failure or rate limit.
 - Health pings on song changes while music plays, so a free Render instance stays awake.
 - README setup guide for local and Render deployments, and this changelog.
 
 ### Changed
 
+- AI translation now works in two steps in one request: the model first translates the whole song as one connected text, so the emotion and story carry across lines, then splits that translation back onto the original lines. A sentence that runs over several lines may share its meaning across them in natural word order. Set `WHOLE_SONG=0` on the server for the old one-step mode. The server waits up to 28 s per model and 50 s in total, and Groq's default answer limit is now 8192 tokens.
 - Improved AI translation quality with a rewritten prompt. The model now reads the whole song first, works out the speaker and mood, and translates meaning and feeling instead of word for word.
 - Better handling of rap and hip-hop lyrics: slang is translated by its meaning with matching slang in the target language, the tone is kept, and the n-word is kept as written instead of being translated.
 - Much better Japanese translations: the prompt now covers dropped subjects, sentences that run over several lines, onomatopoeia, katakana loanwords and romaji. Korean and Chinese lyrics get similar guidance.
