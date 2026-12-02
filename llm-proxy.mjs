@@ -300,6 +300,46 @@ function pickHit(hits, title, artist) {
   return bestScore >= 3 ? best : null;
 }
 
+// How much an annotation can be trusted. Notes by the artist ("verified") come first, then notes the
+// Genius editors accepted, then the community vote total. Unreviewed, rejected or downvoted notes and
+// notes too short to explain anything are left out, because a wrong note leads to a wrong translation.
+function annotationScore(note) {
+  if (!note || !note.body) return -1;
+  const body = plainText(note.body.plain, 2000);
+  if (body.length < 25) return -1;
+  const votes = Number(note.votes_total) || 0;
+  const state = String(note.state || "").toLowerCase();
+  if (note.verified) return 100000 + votes;
+  if (state === "accepted") return votes < -2 ? -1 : 10000 + votes;
+  // Pending or other community notes count only with a clear positive vote.
+  return votes >= 3 ? votes : -1;
+}
+
+// Picks the best annotation on each line, then keeps the best GENIUS_MAX_NOTES lines in song order.
+function bestNotes(referents) {
+  const picked = [];
+  referents.forEach((ref, order) => {
+    const fragment = plainText(ref && ref.fragment, 200);
+    // Section headers such as "[Chorus]" are not lyrics.
+    if (!fragment || /^\[[^\]]*\]$/.test(fragment)) return;
+    let best = null;
+    let bestScore = -1;
+    for (const note of (ref && Array.isArray(ref.annotations) && ref.annotations) || []) {
+      const score = annotationScore(note);
+      if (score > bestScore) {
+        best = note;
+        bestScore = score;
+      }
+    }
+    if (best && bestScore >= 0) picked.push({ order, score: bestScore, fragment, body: plainText(best.body.plain, GENIUS_NOTE_CHARS) });
+  });
+  return picked
+    .sort((a, b) => b.score - a.score)
+    .slice(0, GENIUS_MAX_NOTES)
+    .sort((a, b) => a.order - b.order)
+    .map((note) => `- "${note.fragment}": ${note.body}`);
+}
+
 async function geniusContext(job, deadline) {
   if (!GENIUS_TOKEN || !job.title) return "";
   const title = cleanTitle(job.title);
@@ -320,14 +360,7 @@ async function geniusContext(job, deadline) {
         geniusGet(`/referents?song_id=${song.id}&text_format=plain&per_page=50`, left()).catch(() => null),
       ]);
       const about = plainText(detail && detail.song && detail.song.description && detail.song.description.plain, GENIUS_ABOUT_CHARS);
-      const notes = [];
-      for (const ref of (refs && refs.referents) || []) {
-        const fragment = plainText(ref && ref.fragment, 200);
-        const note = ref && Array.isArray(ref.annotations) && ref.annotations[0];
-        const body = plainText(note && note.body && note.body.plain, GENIUS_NOTE_CHARS);
-        if (fragment && body) notes.push(`- "${fragment}": ${body}`);
-        if (notes.length >= GENIUS_MAX_NOTES) break;
-      }
+      const notes = bestNotes((refs && refs.referents) || []);
       const parts = [];
       if (about && about !== "?") parts.push(`About the song: ${about}`);
       if (notes.length) parts.push("Notes on lines:", ...notes);

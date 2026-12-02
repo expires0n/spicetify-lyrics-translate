@@ -23,6 +23,7 @@ This file starts with the changes that added AI translation. Earlier history is 
 
 ### Changed
 
+- Genius background now uses the best annotation on each line instead of the first one: notes by the artist first, then notes accepted by Genius editors, then by vote count. Unreviewed notes without at least 3 upvotes, downvoted notes, very short notes and section headers such as `[Chorus]` are left out, and the 25 highest-rated lines are kept in song order.
 - AI translation now works in two steps in one request: the model first translates the whole song as one connected text, so the emotion and story carry across lines, then splits that translation back onto the original lines. A sentence that runs over several lines may share its meaning across them in natural word order. Set `WHOLE_SONG=0` on the server for the old one-step mode. The server waits up to 28 s per model and 50 s in total, and Groq's default answer limit is now 8192 tokens.
 - Improved AI translation quality with a rewritten prompt. The model now reads the whole song first, works out the speaker and mood, and translates meaning and feeling instead of word for word.
 - Better handling of rap and hip-hop lyrics: slang is translated by its meaning with matching slang in the target language, the tone is kept, and the n-word is kept as written instead of being translated.
