@@ -7,7 +7,7 @@
 //   GEMINI_API_KEY   Google AI Studio key. Turns on the "gemini", "gemini35" and "gemma" models.
 //   GROQ_API_KEY     Groq key. Turns on the "groq" and "gptoss" models.
 //   ACCESS_TOKEN     Optional. When set, requests must send "Authorization: Bearer <token>".
-//   MODEL_ORDER      Models to use, in the order they are tried. Default: gemini,gemini35,gptoss,groq
+//   MODEL_ORDER      Models to use, in the order they are tried. Default: gemini,gemini35,gemma,gptoss,groq
 //                    "gemma" is only used when it is listed here.
 //   GEMINI_MODEL, GEMINI35_MODEL, GEMMA_MODEL, GROQ_MODEL, GPTOSS_MODEL                    Model IDs.
 //   GEMINI_THINKING, GEMINI35_THINKING, GEMMA_THINKING, GROQ_THINKING, GPTOSS_THINKING     Thinking level.
@@ -74,9 +74,9 @@ const MODELS = {
   gemini35: { api: "google", key: env("GEMINI_API_KEY", ""), model: env("GEMINI35_MODEL", "gemini-3.5-flash"), thinking: env("GEMINI35_THINKING", "low").toLowerCase() },
   gemma: { api: "google", key: env("GEMINI_API_KEY", ""), model: env("GEMMA_MODEL", "gemma-4-31b-it"), thinking: env("GEMMA_THINKING", "minimal").toLowerCase() },
   groq: { api: "groq", key: env("GROQ_API_KEY", ""), model: env("GROQ_MODEL", "qwen/qwen3.8-27b"), thinking: env("GROQ_THINKING", "none").toLowerCase(), temperature: 0.5, topP: 0.8 },
-  gptoss: { api: "groq", key: env("GROQ_API_KEY", ""), model: env("GPTOSS_MODEL", "openai/gpt-oss-120b"), thinking: env("GPTOSS_THINKING", "low").toLowerCase(), temperature: 0.5 },
+  gptoss: { api: "groq", key: env("GROQ_API_KEY", ""), model: env("GPTOSS_MODEL", "openai/gpt-oss-120b"), thinking: env("GPTOSS_THINKING", "medium").toLowerCase(), temperature: 0.5 },
 };
-const ORDER = env("MODEL_ORDER", "gemini,gemini35,gptoss,groq")
+const ORDER = env("MODEL_ORDER", "gemini,gemini35,gemma,gptoss,groq")
   .split(",")
   .map((name) => name.trim().toLowerCase())
   .filter((name, i, all) => MODELS[name] && MODELS[name].key && all.indexOf(name) === i);
