@@ -92,7 +92,7 @@ When DeepL is not available, the extension uses Google for that request and show
 
 ## AI translation (own server)
 
-The AI provider sends the whole song to `llm-proxy.mjs`, a dependency-free Node.js server. The model first translates the whole song as one connected text, so the emotion carries across lines, then splits that translation back onto the original lines (set `WHOLE_SONG=0` for a faster one-step, line-by-line mode). The server tries its models in order and returns the first complete answer. If the server or every model fails, the extension falls back to Google.
+The AI provider sends the whole song to `llm-proxy.mjs`, a dependency-free Node.js server. The model first writes a short note on what the whole song means (speaker, story, mood, hidden meanings), then translates every line with that in mind (set `WHOLE_SONG=0` to skip the note). The server tries its models in order and returns the first complete answer. If the server or every model fails, the extension falls back to Google.
 
 The server is set up for four models, tried in this order:
 
@@ -101,7 +101,7 @@ The server is set up for four models, tried in this order:
 - **Qwen**: `qwen/qwen3.8-27b`, through a Groq key.
 - **GPT-OSS**: `openai/gpt-oss-120b`, through a Groq key.
 
-**Genius background (optional):** create a free API client at https://genius.com/api-clients, click **Generate Access Token**, and set it as `GENIUS_ACCESS_TOKEN`. The server then looks each song up on Genius (title and first artist) and gives the model the song description and the community annotations, so slang, references and double meanings are translated correctly. These notes are only context: they are never translated or shown. Lookups are cached for a day, and if Genius has no match or does not answer within 4 s, the song is translated without them. Genius allows non-commercial use only.
+**Genius background (optional):** create a free API client at https://genius.com/api-clients, click **Generate Access Token**, and set it as `GENIUS_ACCESS_TOKEN`. The server then looks each song up on Genius (title and first artist) and gives the model the song description and the 15 best-rated community annotations, each tied to the line numbers it explains, so slang, references and double meanings are translated correctly. These notes are only context: they are never translated or shown. Lookups are cached for a day, and if Genius has no match or does not answer within 3 s, the song is translated without them. Genius allows non-commercial use only.
 
 `MODEL_ORDER` controls the order and defaults to `gemini,gemini35,groq,gptoss`. Gemma (`gemma-4-31b-it`) is available when you add `gemma` to `MODEL_ORDER` and set `GEMINI_API_KEY`.
 
