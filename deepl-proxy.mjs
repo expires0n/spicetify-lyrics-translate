@@ -5,9 +5,10 @@ const HOST = "127.0.0.1";
 const PORT = Number(process.env.PORT) || 8787;
 const MAX_BODY_BYTES = 1024 * 1024;
 const ALLOWED = new Set(["GET /v2/languages", "POST /v2/translate"]);
+const ALLOWED_ORIGIN = (process.env.ALLOWED_ORIGIN || "").trim() || "https://xpui.app.spotify.com";
 
 function setCors(res) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Origin", ALLOWED_ORIGIN);
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
   res.setHeader("Access-Control-Allow-Private-Network", "true");
