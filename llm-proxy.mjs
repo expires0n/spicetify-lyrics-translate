@@ -19,8 +19,10 @@
 //                    the community annotations as background, so slang, references and double meanings
 //                    are understood. Genius allows non-commercial use only.
 //   WHOLE_SONG       "1" (default): the model first writes a short note on what the whole song means
-//                    (speaker, story, mood, hidden meanings), then translates every line with that in mind.
-//                    "0": the model translates the lines straight away (a little faster).
+//                    (speaker, story, mood, hidden meanings), then translates the whole song as flowing
+//                    text, one full sentence at a time, and only then splits that text onto the lines.
+//                    "0": the model translates the lines straight away (faster, but sentences that run
+//                    over several lines can come out in the wrong word order).
 
 import http from "node:http";
 
@@ -405,7 +407,22 @@ async function geniusContext(job, deadline) {
 }
 
 const SONG_MARK = "### SONG";
+const TEXT_MARK = "### TEXT";
 const LINES_MARK = "### LINES";
+
+// Guidance for the target language. Turkish puts the verb last and the relative clause before the
+// noun, so an English sentence that runs over two lines ("dirtied by the fools / who adore you")
+// comes out backwards when each line is translated alone.
+function targetNotes(target) {
+  const base = String(target || "").toLowerCase().split("-")[0];
+  if (base !== "tr") return [];
+  return [
+    "Turkish word order:",
+    "- Turkish is subject-object-verb, and a relative clause comes before its noun (\"sana tapan aptallar\", never \"aptallar sana tapan\"). English often adds a who/that/which clause or a prepositional phrase on the next line. Never translate that second line as a loose fragment that only makes sense backwards.",
+    "- Example: \"Your life's work is dirtied by the fools / Who adore you\". Wrong: \"Hayat\u0131n\u0131n eseri pisli\u011fe bula\u015ft\u0131 o aptallar y\u00fcz\u00fcnden / Sana tapan\". Right: \"Hayat\u0131n\u0131n eserini kirletti o aptallar / Hani \u015fu sana tapan aptallar\", or \"Hayat\u0131n\u0131n eserini, sana tapan / O aptallar kirletti\".",
+    "- Each line must read as correct Turkish when read in order with the lines around it. When the natural Turkish order would move a phrase, either move it to the other line or repeat the noun so the line stands on its own.",
+  ];
+}
 
 function buildPrompt(job) {
   const { lines, target, source } = job;
@@ -413,7 +430,7 @@ function buildPrompt(job) {
   const from = source ? ` from ${languageName(source)}` : "";
   const hint = source || job.lyricsLang;
   const song = job.title ? `"${job.title}"${job.artist ? ` by ${job.artist}` : ""}` : "";
-  const notes = languageNotes(lines, hint);
+  const notes = [...languageNotes(lines, hint), ...targetNotes(target)];
   const genius = geniusBlock(job.genius, lines);
   return [
     `You are an expert song translator who is a native ${to} speaker and knows music culture well.`,
@@ -461,9 +478,10 @@ function buildPrompt(job) {
     `The input has ${lines.length} lines in the form "number|text".`,
     ...(WHOLE_SONG
       ? [
-          "Answer in two steps:",
+          "Answer in three steps:",
           `1. Write the line ${SONG_MARK} alone. Under it, in English and in at most 5 short sentences, write what the whole song is about: who speaks to whom, the story, the mood, and what any line with a hidden or double meaning really means (use the Genius notes when given). Do not number this part.`,
-          `2. Write the line ${LINES_MARK} alone. Under it, translate every line with that meaning and mood in mind: exactly ${lines.length} lines in the form "number|translation", numbered 1 to ${lines.length}. Each line must carry the meaning and feeling you wrote in step 1, not a word-for-word translation.`,
+          `2. Write the line ${TEXT_MARK} alone. Under it, translate the whole song into ${to} as flowing text, one full sentence per row, written the way a native speaker would say it. Start each row with the input lines it covers in brackets, for example "[3-4] ...". A sentence that runs over several input lines is translated as ONE sentence here, in natural ${to} word order. Skip a line that repeats an earlier one. Do not use the "number|" form in this step.`,
+          `3. Write the line ${LINES_MARK} alone. Under it, split the step 2 text back onto the input lines: exactly ${lines.length} lines in the form "number|translation", numbered 1 to ${lines.length}. Each line takes the part of its step 2 sentence that fits it best. Read in order, the lines must give the step 2 sentence without broken word order. Keep the meaning and feeling from step 1, not a word-for-word translation.`,
           `Write nothing after the ${lines.length} numbered lines.`,
         ]
       : [`Answer with exactly ${lines.length} lines in the form "number|translation", numbered 1 to ${lines.length}, and nothing else.`]),
@@ -620,8 +638,8 @@ async function translateNow(job) {
   // Groq's default output limit is small, so a limit is always sent. It is kept low because the
   // output limit may count towards the tokens-per-minute quota.
   const perPass = Math.ceil(chars * 1.5) + unique.length * 6;
-  // Whole-song mode only adds a short summary before the lines.
-  const maxTokens = Math.max(512, perPass + (WHOLE_SONG ? 500 : 0) + 300);
+  // Whole-song mode adds a short summary and the song once more as flowing text before the lines.
+  const maxTokens = Math.max(512, perPass * (WHOLE_SONG ? 2 : 1) + (WHOLE_SONG ? 500 : 0) + 300);
   const wanted = ORDER.includes(job.model) ? [job.model, ...ORDER.filter((name) => name !== job.model)] : ORDER;
   const failed = [];
   // Models paused after a rate limit or an overload are left out, so the time goes to the rest.
