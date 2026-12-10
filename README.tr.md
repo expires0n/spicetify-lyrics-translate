@@ -86,7 +86,7 @@ Tarayıcılar web sayfalarının DeepL API'sini doğrudan çağırmasına izin v
 
 ## Yapay zekâ çevirisi (kendi sunucun)
 
-Yapay zekâ sağlayıcısı şarkının tamamını bağımlılıksız bir Node.js sunucusu olan `llm-proxy.mjs`'e gönderir. Model önce şarkının bütün olarak ne anlattığına dair kısa bir not yazar (kim kime söylüyor, hikâye, duygu, gizli anlamlar), sonra şarkının tamamını cümle cümle akıcı bir metin olarak çevirir ve en son bu metni orijinal satırlara böler; böylece birden fazla satıra yayılan cümleler devrik çıkmaz (notu ve tam metni atlamak için `WHOLE_SONG=0`). Sunucu modelleri sırayla dener ve ilk eksiksiz cevabı döndürür. Hiçbiri çalışmazsa eklenti Google'a düşer.
+Yapay zekâ sağlayıcısı şarkının tamamını bağımlılıksız bir Node.js sunucusu olan `llm-proxy.mjs`'e gönderir. Model önce şarkının bütün olarak ne anlattığına dair kısa bir not yazar (kim kime söylüyor, hikâye, duygu, gizli anlamlar), sonra şarkının tamamını satır sonlarını yok sayarak tek parça bir metin olarak çevirir ve en son bu metni orijinal satırlara böler; böylece birden fazla satıra yayılan cümleler devrik çıkmaz (notu ve tam metni atlamak için `WHOLE_SONG=0`). Sunucu modelleri sırayla dener ve ilk eksiksiz cevabı döndürür. Hiçbiri çalışmazsa eklenti Google'a düşer.
 
 Sunucuda dört model hazır, bu sırayla denenir:
 
