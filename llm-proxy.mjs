@@ -19,8 +19,8 @@
 //                    the community annotations as background, so slang, references and double meanings
 //                    are understood. Genius allows non-commercial use only.
 //   WHOLE_SONG       "1" (default): the model first writes a short note on what the whole song means
-//                    (speaker, story, mood, hidden meanings), then translates the whole song as flowing
-//                    text, one full sentence at a time, and only then splits that text onto the lines.
+//                    (speaker, story, mood, hidden meanings), then translates the whole song as one
+//                    connected text, ignoring the line breaks, and only then splits that text onto the lines.
 //                    "0": the model translates the lines straight away (faster, but sentences that run
 //                    over several lines can come out in the wrong word order).
 
@@ -480,8 +480,8 @@ function buildPrompt(job) {
       ? [
           "Answer in three steps:",
           `1. Write the line ${SONG_MARK} alone. Under it, in English and in at most 5 short sentences, write what the whole song is about: who speaks to whom, the story, the mood, and what any line with a hidden or double meaning really means (use the Genius notes when given). Do not number this part.`,
-          `2. Write the line ${TEXT_MARK} alone. Under it, translate the whole song into ${to} as flowing text, one full sentence per row, written the way a native speaker would say it. Start each row with the input lines it covers in brackets, for example "[3-4] ...". A sentence that runs over several input lines is translated as ONE sentence here, in natural ${to} word order. Skip a line that repeats an earlier one. Do not use the "number|" form in this step.`,
-          `3. Write the line ${LINES_MARK} alone. Under it, split the step 2 text back onto the input lines: exactly ${lines.length} lines in the form "number|translation", numbered 1 to ${lines.length}. Each line takes the part of its step 2 sentence that fits it best. Read in order, the lines must give the step 2 sentence without broken word order. Keep the meaning and feeling from step 1, not a word-for-word translation.`,
+          `2. Write the line ${TEXT_MARK} alone. Under it, translate the whole song into ${to} as ONE connected text, the way you would translate a poem or a story: ignore the line breaks, follow the sentences and the story from start to end, and write natural ${to} with the full meaning and feeling. Keep the verses as paragraphs. Do not number anything, do not mark line numbers, and do not skip any part. Do not use the "number|" form in this step.`,
+          `3. Write the line ${LINES_MARK} alone. Under it, split your step 2 text onto the input lines: exactly ${lines.length} lines in the form "number|translation", numbered 1 to ${lines.length}. Use the wording of step 2; do not translate the lines again one by one. Give each line the part of the step 2 text that matches what is sung on it, so the lines read in order give the step 2 text with its natural word order and meaning. A line that repeats an earlier one gets the same translation.`,
           `Write nothing after the ${lines.length} numbered lines.`,
         ]
       : [`Answer with exactly ${lines.length} lines in the form "number|translation", numbered 1 to ${lines.length}, and nothing else.`]),
